@@ -1,0 +1,30 @@
+main = pluginfo
+mgsrc = $$MGLIBC_STRINGS
+# tcc doesn't have debug info ...
+toolchain = clang 
+#tcc
+
+rule cc
+    command = $toolchain $cflags -MD -MF $out.d -c -o $out $in $includes
+    depfile = $out.d
+    description = $in
+
+rule link
+    command = $toolchain -o $out $in $ldflags
+
+cflags = -g
+ldflags = -lm
+includes = 
+
+outdir = .build
+srcdir = src
+
+###  EXT  ###
+build $outdir/libs.o: cc $srcdir/compile_libs.c
+    includes = -I$mgsrc
+
+###  OWN  ###
+build $outdir/$main.o: cc $srcdir/main.c
+    includes = -I$mgsrc
+
+build $outdir/$main: link $outdir/$main.o $outdir/libs.o
