@@ -5,3 +5,5 @@
 
 #include "file.c"
 #include "init.c"
+#include "parser.c"
+#include "tokenizer.c"

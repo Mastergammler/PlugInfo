@@ -14,7 +14,7 @@ ProgramArgs read_args(int argc, char** argv)
 
 int main(int argc, char** argv)
 {
-    init_program(64 * 4048, 6 * 4048);
+    init_program(PAGES(4096 * 10));
     ProgramArgs args = read_args(argc, argv);
 
     if (not(args.valid))
@@ -23,11 +23,16 @@ int main(int argc, char** argv)
         return -1;
     }
 
-    str content = file_read_all(args.source_file);
-
     Timer timer = {};
     timer_start(&timer);
+    str content = file_read_all(args.source_file);
+    float readingFile = timer_elapsed_ms(&timer);
 
-    float elapsed = timer_elapsed_ms(&timer);
+    print_tracks(content);
+    float parsing = timer_elapsed_ms(&timer);
+
+    str_printc("| Prog: % ms | LoadFile: % ms | Parsing: % ms | File: % KB",
+               fmt_f(timer_ms_since_start(&timer), 3), fmt_f(readingFile, 3),
+               fmt_f(parsing, 3), fmt_n(content.len / 1024));
     return 0;
 }
