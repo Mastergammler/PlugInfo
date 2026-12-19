@@ -42,7 +42,7 @@ int main(int argc, char** argv)
         VstData vst = res.vsts[i];
 
         str_pool_reset(fmtOpt);
-        str path = str_formatc_opt(fmtOpt, "%/[%] % - %.b64", fmt_s(basePath),
+        str path = str_formatc_opt(fmtOpt, "%/[%] % - %.psbin", fmt_s(basePath),
                                    fmt_n(i + 1), fmt_s(vst.track_name),
                                    fmt_s(vst.meta.dll));
         str decoded = base64_decode(vst.base64_state, &Prog.tmp_mem);

@@ -13,10 +13,11 @@
 #define reset(boolvar) boolvar ? !(boolvar = false) : false
 
 #define STR_STATIC(literal)                                                    \
-    {.len = LITLEN(literal),                                                   \
-     .chars = literal,                                                         \
-     .is_static = true,                                                        \
-     .null_terminated = true}
+    (str)                                                                      \
+    {                                                                          \
+        .len = LITLEN(literal), .chars = literal, .is_static = true,           \
+        .null_terminated = true                                                \
+    }
 
 // TODO: MGLIBC FN
 static str unwrap_str(str org, char c)

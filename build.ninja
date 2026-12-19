@@ -2,8 +2,8 @@ main = pluginfo
 decode = decode
 mgsrc = $$MGLIBC_STRINGS
 # tcc doesn't have debug info ...
-#toolchain = clang 
-toolchain = tcc
+toolchain = clang 
+#toolchain = tcc
 
 rule cc
     command = $toolchain $cflags -MD -MF $out.d -c -o $out $in $includes

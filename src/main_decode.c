@@ -85,16 +85,27 @@ ReaperHeaderData parse_reaper_header(str vstState)
 {
     ReaperHeaderData header = {};
 
+    if (DEBUG) str_printc("Parsing vststate of len %", fmt_n(vstState.len));
+
     const char* stream = vstState.chars;
     memcpy(&header.start_section, stream, sizeof(header.start_section));
     stream += sizeof(header.start_section);
 
+    str_printc("StartSection: % - %", fmt_n(header.start_section.vst_id),
+               fmt_n(header.start_section.magic));
+
+    // str_printc("%", fmt_s(str_sub(vstState, 0, 16)));
+
     memcpy(&header.num_inputs, stream, sizeof(header.num_inputs));
+
+    ASSERT(header.num_inputs <= 128, "Loading inputs invalid!");
     stream += sizeof(header.num_inputs);
     // TODO: just skip masks for now we don't need them
     stream += sizeof(header.input_masks[0]) * header.num_inputs;
 
     memcpy(&header.num_outputs, stream, sizeof(header.num_outputs));
+    ASSERT(header.num_outputs <= 128, "Loading inputs invalid!");
+
     stream += sizeof(header.num_outputs);
     // TODO: just skip masks for now we don't need them
     stream += sizeof(header.output_masks[0]) * header.num_outputs;
@@ -119,7 +130,7 @@ ReaperHeaderData parse_reaper_header(str vstState)
     else if (header.is_vst3)
     {
         memcpy(&header.vst3_wrapper, stream, sizeof(header.vst3_wrapper));
-        stream += sizeof(header.vst3_header_size);
+        stream += sizeof(header.vst3_wrapper);
         header.vst3_header_size = sizeof(header.vst3_header_size);
 
         header.plugin_state = (str){
@@ -141,7 +152,7 @@ ReaperHeaderData parse_reaper_header(str vstState)
 
 int main(int argc, char** argv)
 {
-    init_program(PAGES(1024), PAGES(512), PAGES(0));
+    init_program(PAGES(2 * 1024), PAGES(3 * 512), PAGES(0));
     ProgramArgs args = read_args(argc, argv);
 
     if (not(args.valid))
@@ -156,6 +167,7 @@ int main(int argc, char** argv)
     timer_start(&timer);
 
     str content = file_read_all(args.source_file, readOpt);
+
     float readingFile = timer_elapsed_ms(&timer);
 
     ReaperHeaderData header = parse_reaper_header(content);

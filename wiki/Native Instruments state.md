@@ -29,3 +29,76 @@ $$ The header sizes etc are not quite how it works yet
 │          └── Compressed/serialized Multi & Instrument (.nki) state      │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
+```
+ALl tags have: DSIN + TypeId => But some also have Version + Size
+-> Maybe DSIN doesn't ..
+DSIN|vers // TAG then follows data without size
+DSIN|unit|size //
+```
+
+
+*Thoughts*
+- hsin definetly has a size + version in front of it
+- DSIN might also have a size in front of it, but not quite sure
+    -> It could also be a secondary size for hsin, but WHY?
+    => I suppose it makes more sense, that it would belong to DSIN
+
+`DSIN[01]` - Alawys seems to have length 24?!
+```
+18 00 00 00  00 00 00 00  - len + 4
+44 53 49 4E  01 00 00 00 - 8 
+01 00 00 00 01 00 00 00 01 00 00 00 - 12
+```
+-> The question is, are these zero bytes at the start part of it?
+-> And if so, why? Or is it a u64 for the size before, but then the len wouldn't
+   match anymore, so it seems unlikely
+   
+
+**Decoding tag names**
+`hsin` - Native Instruments Sound Header
+`dsin` - Native Instruments Sound Data
+`4kin` - Native Instruments Kontkat 4 (+)
+
+`dsin|s` - Has 1 extra byte, after its inner `dsin|1` block presumably for 
+           communicating compressed vs uncompressed data
+           -> And then the serialization data starts
+
+[[Piano example sound]]
+
+## Parser overview
+
+Usually you would read `4x4 Bytes`
+-> Because its either
+```c
+u32 size;
+u32 pad;
+char magic[4]
+u32 type;
+```
+
+or 
+
+```c
+u32 size;
+u32 pad;
+u32 ver;
+char magic[4];
+```
+
+=> Depending if another *hsin* or *dsin* container starts
+
+> I'm currently not sure, if there is any indication, if a new container starts
+> But it should work something like this
+
+<< Special cases >>
+*DSINs* always has one extra byte as first data byte
+
+
+
+
+
+
+
+
+
+

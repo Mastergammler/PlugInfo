@@ -14,7 +14,7 @@
 #define KB(byte) 1024 * byte
 #define PAGES(pageCount) pageCount * 4096
 
-#define DEBUG false
+#define DEBUG true
 
 typedef enum
 {

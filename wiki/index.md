@@ -10,6 +10,8 @@
 
 [[Reaper VST state header]]
 [[Native Instruments state]]
+[[Zlib compression]]
+
 
 
 
