@@ -3,7 +3,7 @@
 StringMemory* StrMem;
 Program Prog;
 
-void init_program(uint64_t memory)
+void init_program(uint64_t memory, uint64_t displayMem)
 {
     MglibcAllocCtx = &Prog.mem_ctx;
     Prog.mem_ctx = ctx_init_default(&Prog.mem);
@@ -15,8 +15,8 @@ void init_program(uint64_t memory)
     define_pool(POOL_DEFAULT, 256, .is_default = true);
     //  this limits the length of any print operation to 256,
     //  but this should be plenty for the current use case
-    define_pool(POOL_PRINT, 1 * 4096, .is_print = true);
-    define_pool(POOL_DISPLAY, 1024 * 20 * 4096);
+    define_pool(POOL_PRINT, 10 * 4096, .is_print = true);
+    define_pool(POOL_DISPLAY, displayMem);
     str_pool_finalize(Prog.mem_ctx);
 
     // rest of the memory get's the program

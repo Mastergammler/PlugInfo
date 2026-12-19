@@ -12,3 +12,4 @@ test*
 *.str
 db-tmp/
 testdata/
+.fileout/

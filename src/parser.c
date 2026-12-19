@@ -1,11 +1,5 @@
 #include "internal.h"
 
-#define STR_STATIC(literal)                                                    \
-    {.len = LITLEN(literal),                                                   \
-     .chars = literal,                                                         \
-     .is_static = true,                                                        \
-     .null_terminated = true}
-
 // TODO: for more precision I could handle open and closed but it's not needed
 // 99% of the time
 // the only edge cases would be FXCHAINS printed onto a media item or smth
@@ -13,42 +7,7 @@
 const str TRACK_MAGIC = STR_STATIC("<TRACK");
 const str VST_MAGIC = STR_STATIC("<VST");
 const str TRACK_NAME_ID = STR_STATIC("NAME");
-// FIXME: not a good terminator ...
 const str SECTION_TERM = STR_STATIC(">");
-
-// NOTE: Empty name = "", Names with spaces are also within " "
-// - from ' '....NL
-// MAIN SEMANTIC TOKENS: <,>,' ',NL,"
-
-Matcher matcher_init(str matchText)
-{
-    return (Matcher){.text = matchText};
-}
-
-void matcher_reset(Matcher* matcher)
-{
-    matcher->match_pos = 0;
-}
-
-bool matcher_check(Matcher* matcher, char c)
-{
-    ASSERT(matcher->match_pos < matcher->text.len,
-           "Matcher pos out of bounds!");
-
-    if (matcher->text.chars[matcher->match_pos] != c) matcher_reset(matcher);
-
-    // NOTE: We might just have reset the matcher, because the previous match
-    // char was not correct, but the first char might be a match again
-    // that's why we're doing it this way
-    if (matcher->text.chars[matcher->match_pos] == c) matcher->match_pos++;
-    if (matcher->match_pos == matcher->text.len)
-    {
-        matcher_reset(matcher);
-        return true;
-    }
-
-    return false;
-}
 
 void part_start(Part* part, int curPos)
 {
@@ -59,7 +18,7 @@ void part_start(Part* part, int curPos)
 
 void part_reset(Part* part)
 {
-    part->beginning = (Substr){};
+    part->beginning = (SectionLen){};
     part->header_found = false;
     part->inside = false;
     part->header_started = false;
@@ -67,15 +26,28 @@ void part_reset(Part* part)
     part->text = (str){};
 }
 
+char peek(str content, int curPos)
+{
+    int peekPos = curPos + 1;
+    if (peekPos >= content.len) return 0;
+
+    return content.chars[peekPos];
+}
+
 void part_finalize_header(Part* part, int curPos, str content)
 {
     part->header_found = true;
     part->header_started = false;
-    part->beginning.len = curPos - part->beginning.start_pos;
+
+    int extraLen = part->beginning.len = (curPos - part->beginning.start_pos);
+    // in case we stopped at a CR when we have CRLF
+    part->beginning.line_ending_len = peek(content, curPos) == '\n' ? 2 : 1;
 
     // matching text + space
     // this removes the text of the matcher
     // STFO: Why +2 ?????? -> Because of the extra CR??
+    // -> I still have no clue why the +2 works
+    // -> It's not CR, becaues it moves the beginning!
     int startOffset = part->matcher.text.len + 2;
 
     part->header_text =
@@ -84,7 +56,7 @@ void part_finalize_header(Part* part, int curPos, str content)
               .is_slice = true};
 }
 
-void part_finalize(Part* part, int curPos, str content)
+void part_close_text(Part* part, int curPos, str content)
 {
     int len = curPos - part->beginning.start_pos;
     part->text = (str){.chars = &content.chars[part->beginning.start_pos],
@@ -92,38 +64,22 @@ void part_finalize(Part* part, int curPos, str content)
                        .is_slice = true};
 }
 
-void part_print(Part* part, int pos, str source)
+void part_close_header(Part* part, int pos, str source)
 {
     if (part->header_started && not(part->header_found))
     {
         part_finalize_header(part, pos, source);
-        // str_print(part->header_text);
+        debug_print_header(*part);
     }
 }
 
-str unwrap_str(str org, char c)
+str parse_vst_state(Part vst)
 {
-    int firstIdx = 0;
-    int lastIdxEx = org.len;
-
-    bool first = true;
-
-    for (int i = 0; i < org.len; i++)
-    {
-        if (org.chars[i] == c)
-        {
-            if (reset(first))
-            {
-                firstIdx = i + 1;
-            }
-            else
-            {
-                lastIdxEx = i;
-            }
-        }
-    }
-
-    return str_sub(org, firstIdx, lastIdxEx);
+    const char* newBeginning =
+        vst.text.chars + vst.beginning.len + vst.beginning.line_ending_len;
+    int newLen =
+        vst.text.len - vst.beginning.len - vst.beginning.line_ending_len;
+    return (str){.chars = newBeginning, .len = newLen, .is_slice = true};
 }
 
 PluginMeta parse_header(str org)
@@ -164,10 +120,13 @@ PluginMeta parse_header(str org)
     return meta;
 }
 
-// FIXME: CR issue, making wired print stuff!!
-void print_tracks(str content)
+// NOTE: File may contains CR, so this has to be taken into account!
+// - this show up especially when printing something and then something
+// wired is happening (beacuse it overprints previous chars)
+VstResult parse_vsts(str content)
 {
     ContextPos ctx = {};
+    VstResult res = {.content = content};
     ctx.track.matcher = matcher_init(TRACK_MAGIC);
     ctx.vst.matcher = matcher_init(VST_MAGIC);
     ctx.vst.term = matcher_init(SECTION_TERM);
@@ -210,43 +169,30 @@ void print_tracks(str content)
             // anywhere, so once we're over it, it's fine
             if (ctx.vst.header_found && matcher_check(&ctx.vst.term, curC))
             {
-                part_finalize(&ctx.vst, i, content);
+                part_close_text(&ctx.vst, i, content);
                 VstData curVst = {
                     .track_name = unwrap_str(ctx.track_name.header_text, '"'),
                     .vst_header = ctx.vst.header_text,
                     .vst_all = ctx.vst.text,
+                    .bas64_state = parse_vst_state(ctx.vst),
                     .meta = parse_header(ctx.vst.header_text)};
-                arr_append(ctx.vsts, curVst);
-
-                if (DEBUG)
-                    str_printc(
-                        "Vst '%' \n   % ...\n   ...%", fmt_s(curVst.track_name),
-                        fmt_s(str_sub(ctx.vst.text, 0, 64)),
-                        fmt_s(str_sub(ctx.vst.text, ctx.vst.text.len - 64,
-                                      ctx.vst.text.len)));
-
+                arr_append(res.vsts, curVst);
                 part_reset(&ctx.vst);
+
+                debug_print_vst(curVst);
             }
         }
 
         if (eol)
         {
-            part_print(&ctx.track, i, content);
-            part_print(&ctx.track_name, i, content);
-            part_print(&ctx.vst, i, content);
+            part_close_header(&ctx.track, i, content);
+            part_close_header(&ctx.track_name, i, content);
+            part_close_header(&ctx.vst, i, content);
         }
 
         // reset states
         eol = false;
     }
 
-    for (int i = 0; i < arr_len(ctx.vsts); i++)
-    {
-        VstData vst = ctx.vsts[i];
-
-        str_printc("% :: % { % }\n  % '%' % '%'", fmt_s(vst.track_name),
-                   fmt_s(vst.meta.name), fmt_s(vst.meta.dll),
-                   fmt_s(vst.meta.routing_flags), fmt_s(vst.meta.reaper_preset),
-                   fmt_s(vst.meta.plugin_id), fmt_s(vst.meta.tags));
-    }
+    return res;
 }
