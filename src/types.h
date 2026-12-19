@@ -9,14 +9,6 @@ typedef struct
     str source_file;
 } ProgramArgs;
 
-typedef struct
-{
-    bool open;
-    FILE* stream;
-    int len;
-    str path;
-} FsRes;
-
 typedef enum
 {
     TOK_NONE,
@@ -56,8 +48,8 @@ typedef struct
 {
     int start_pos;
     int len;
-
-} Substr;
+    int line_ending_len;
+} SectionLen;
 
 typedef struct
 {
@@ -67,7 +59,7 @@ typedef struct
 
     Matcher matcher;
     Matcher term;
-    Substr beginning;
+    SectionLen beginning;
 
     str header_text;
     str text;
@@ -88,9 +80,21 @@ typedef struct
 
 typedef struct
 {
+    /*
+     * matched name of the parent track around it
+     * <TRACK ...
+     *  NAME <the name>
+     */
     str track_name;
+
+    /* header line: content after <VST ... NL */
     str vst_header;
+
+    /* complete block <VST ... > (excluding the '>') */
     str vst_all;
+
+    /* vst_all minus header - base64 encoded data */
+    str base64_state;
 
     PluginMeta meta;
 
@@ -102,8 +106,12 @@ typedef struct
     Part track_name;
     Part vst;
 
-    VstData* vsts;
-
 } ContextPos;
+
+typedef struct
+{
+    str content;
+    VstData* vsts;
+} VstResult;
 
 #endif

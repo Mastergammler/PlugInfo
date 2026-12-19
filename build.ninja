@@ -1,8 +1,9 @@
 main = pluginfo
+decode = decode
 mgsrc = $$MGLIBC_STRINGS
 # tcc doesn't have debug info ...
-toolchain = clang 
-#tcc
+#toolchain = clang 
+toolchain = tcc
 
 rule cc
     command = $toolchain $cflags -MD -MF $out.d -c -o $out $in $includes
@@ -27,4 +28,8 @@ build $outdir/libs.o: cc $srcdir/compile_libs.c
 build $outdir/$main.o: cc $srcdir/main.c
     includes = -I$mgsrc
 
+build $outdir/$pluginfo_decode.o: cc $srcdir/main_decode.c
+    includes = -I$mgsrc
+
 build $outdir/$main: link $outdir/$main.o $outdir/libs.o
+build $outdir/$decode: link $outdir/$pluginfo_decode.o $outdir/libs.o

@@ -8,18 +8,11 @@
 #include <string/macros.h>
 #include <string/module.h>
 
-#define not(expr) !(expr)
-#define flip(boolvar) boolvar = !boolvar
-#define mark(boolvar)                                                          \
-    if (!boolvar) boolvar = true
-#define consume_val(boolvar)                                                   \
-    boolvar ? 1 : 0;                                                           \
-    boolvar = false;
-#define reset(boolvar) boolvar ? !(boolvar = false) : false
+#include "mglibc_file.h"
+#include "mglibc_todo.h"
+
 #define KB(byte) 1024 * byte
 #define PAGES(pageCount) pageCount * 4096
-// sizeof includes null terminator
-#define LITLEN(strLit) ((sizeof strLit) - 1)
 
 #define DEBUG false
 
@@ -36,6 +29,7 @@ typedef struct
     // Timer timer;
     Arena mem;
     Arena dyn_mem;
+    Arena tmp_mem;
     AllocContext mem_ctx;
     StringMemory strings;
 
@@ -43,15 +37,21 @@ typedef struct
 
 extern Program Prog;
 
-void init_program(uint64_t memory);
+void init_program(uint64_t memory, uint64_t displayMem, uint64_t tmpMem);
 
-FsRes file_open(str path);
-str file_read_all(str path);
-void file_close(FsRes res);
-
-void print_tracks(str content);
+VstResult parse_vsts(str content);
 
 Tokenizer tok_init(str content);
 Token tok_next(Tokenizer* tok);
 
+void debug_print_vst(VstData vst);
+void debug_print_header(Part part);
+
+Matcher matcher_init(str matchText);
+void matcher_reset(Matcher* matcher);
+bool matcher_check(Matcher* matcher, char c);
+
+str base64_decode(str input, Arena* alloc);
+
 #endif
+void print_ni_base(str niPluginState);
